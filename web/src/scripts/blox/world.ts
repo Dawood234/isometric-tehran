@@ -510,7 +510,7 @@ export function mountMellatBloxWorld(basePath: string) {
   topLeft.className = "bx-top-left";
   topLeft.innerHTML = `
     <button type="button" class="bx-pill blue" id="bx-loc-btn" title="Pick ANY Neighborhood on Earth!">📍 ${curPlace} ▾</button>
-    <a class="bx-pill" href="${basePath}/map" title="Open Isometric Tehran 2D Map">🗺️ 2D Map</a>
+    <a class="bx-pill" href="${basePath}/" title="Back to Isometric Tehran Map">🗺️ Map</a>
     <button type="button" class="bx-pill" id="bx-tod" title="Switch Day / Golden-Hour Sunset / Night [T]">☀️ Day</button>
     <button type="button" class="bx-pill" id="bx-music" title="Toggle Wind & Cycling Beat">🎵</button>
   `;
