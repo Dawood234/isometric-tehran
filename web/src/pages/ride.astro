@@ -1,0 +1,26 @@
+---
+/** Route (/ride): Sky Ride 3D — Citadel Hill (Ghibli Grasslands) & Giant Wall City (950m Sunset Ledge) */
+declare const __BASE_PATH__: string;
+const base = __BASE_PATH__;
+const title = "Sky Ride 3D · Citadel Hill & Giant Wall City";
+const description = "Playable 3D anime cycling worlds: Ghibli Citadel Hill with waving grass, flowing red cape & White Cathedral, plus Golden-Hour 950m Giant Wall City sky-ledge!";
+---
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+	<link rel="icon" href={`${base}/favicon.ico`} sizes="48x48" />
+	<link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+	<meta name="theme-color" content="#0f172a" />
+	<title>{title}</title>
+	<meta name="description" content={description} />
+</head>
+<body data-base={base}>
+	<script>
+		import { mountSkyRide } from "../scripts/ride/engine.ts";
+		const base = document.body.dataset.base ?? "";
+		mountSkyRide(base);
+	</script>
+</body>
+</html>
