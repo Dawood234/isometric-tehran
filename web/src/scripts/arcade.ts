@@ -14,6 +14,7 @@ import type { RideKind } from "./taxi.ts";
 export interface ArcadeHost {
   getPlayerArtPos(): [number, number] | null;
   startRide(ride: RideKind): void;
+  startBoss(): void;
   setPartyMode(on: boolean): void;
   setNightMode(): void;
   go(x: number, y: number, widthM: number, label: string): void;
@@ -168,6 +169,7 @@ export class TehranArcade {
         <span>🏆 BEST: ${this.best}</span>
       </div>
       <div class="arc-grid">
+        <button type="button" class="arc-btn rush" style="background:linear-gradient(90deg,#dc2626,#9333ea);" data-act="boss">🤖 Defend Mellat Park! (Boss Battle)</button>
         <button type="button" class="arc-btn rush" data-act="rush">${this.rushActive ? "⏱️ Restart 60s Coin Rush!" : "🪙 Start 60s Mellat Coin Rush!"}</button>
         <button type="button" class="arc-btn" data-ride="drone">🛸 Fly Hover-Drone</button>
         <button type="button" class="arc-btn" data-ride="moto">🏍️ Ride Turbo Moto</button>
@@ -176,9 +178,10 @@ export class TehranArcade {
         <button type="button" class="arc-btn" data-act="drop">🪂 Loot Airdrop</button>
         <button type="button" class="arc-btn ${this.partyMode ? "on" : ""}" data-act="party">🪩 Neon Party Mode</button>
       </div>
-      <div class="arc-tip">Tip: Shift+Click anywhere on the map to launch fireworks! 🎆</div>
+      <div class="arc-tip">Press K for Boss Battle · Shift+Click anywhere for Fireworks! 🎆</div>
     `;
     this.panel.querySelector("header button")?.addEventListener("click", () => this.toggle(false));
+    this.panel.querySelector('[data-act="boss"]')?.addEventListener("click", () => { this.toggle(false); this.host.startBoss(); });
     this.panel.querySelector('[data-act="rush"]')?.addEventListener("click", () => this.startCoinRush());
     this.panel.querySelectorAll<HTMLButtonElement>("[data-ride]").forEach((b) =>
       b.addEventListener("click", () => { this.host.startRide(b.dataset.ride as RideKind); this.toggle(false); }));

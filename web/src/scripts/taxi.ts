@@ -17,6 +17,7 @@ export interface TaxiHost {
   follow(x: number, y: number): void;
   zoomForDrive(): void;
   getTraffic(): Traffic | null;
+  onFire?: () => boolean;
   onHonk?: () => void;
   onFareComplete?: (fares: number) => void;
 }
@@ -238,6 +239,7 @@ export class TehranTaxi {
   }
 
   honk() {
+    if (this.host.onFire?.()) return;
     const zOff = this.ride === "drone" ? 15 : 2.5;
     const [ax, ay] = this.enuToArt(this.e, this.n, this.u + zOff);
     const label = this.ride === "drone" ? "ZAP! 🛸" : this.ride === "moto" ? "VROOM! 🏍️" : (Math.random() < 0.5 ? "بوق! BEEP!" : "بیپ بیپ! 🚕");
