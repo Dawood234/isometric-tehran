@@ -161,28 +161,33 @@ export class MellatBossBattle {
     this.hud.hidden = false;
     this.host.setNightMode();
 
-    // Boss spawns on Valiasr Street south-east of Mellat Park and marches toward Mellat Park Lake!
-    const [sx, sy] = llhToPixel(35.7746, 51.4152, 1470);
-    const [lx, ly] = llhToPixel(35.7782, 51.4109, 1470);
-    this.bossX = sx; this.bossY = sy;
-    this.goalX = lx; this.goalY = ly;
+    // Launch Hover-Drone first so we know the exact on-screen battle arena!
+    this.host.startRide("drone");
+    const player = this.host.getPlayerArtPos() ?? llhToPixel(35.77883, 51.41288, 1470);
+
+    // Spawn giant Mecha-Alborz right on-screen on Valiasr / Mellat Park facing the player!
+    this.bossX = player[0] + 175;
+    this.bossY = player[1] - 25;
+    this.goalX = player[0] + 65;
+    this.goalY = player[1] - 10;
     this.hp = this.maxHp;
     this.hearts = 3;
     this.invuln = 1.5;
     this.rapidTimer = 0;
     this.fireCooldown = 0;
-    this.attackTimer = 1.6;
-    this.stompTimer = 1.2;
+    this.attackTimer = 1.2;
+    this.stompTimer = 0.8;
     this.powerTimer = 6.5;
     this.bossFlash = 0;
     this.dyingTimer = 0;
     this.elapsed = 0;
-    this.bolts = []; this.orbs = []; this.waves = []; this.minions = []; this.powerUps = []; this.pops = []; this.blasts = [];
+    this.bolts = []; this.orbs = []; this.waves = []; this.minions = []; this.pops = []; this.blasts = [];
+    this.powerUps = [
+      { x: player[0] - 110, y: player[1] + 55, kind: "rapid", phase: 0.4 },
+    ];
 
-    // Center view near Mellat Park & launch Hover-Drone ready for battle!
-    this.host.go((sx + lx) * 0.5, (sy + ly) * 0.5, 760, "");
-    this.host.startRide("drone");
-    this.pops.push({ x: sx, y: sy - 50, text: "🤖 MECHA-ALBORZ INCOMING!", color: "#f87171", t: this.t });
+    this.waves.push({ x: this.bossX, y: this.bossY, r: 16, maxR: 185, hitPlayer: true, color: "#f97316" });
+    this.pops.push({ x: this.bossX, y: this.bossY - 70, text: "🤖 MECHA-ALBORZ INCOMING!", color: "#f87171", t: this.t });
     this.sfx(140, 55, 0.45, "sawtooth", 0.07);
     this.renderHud();
   }
@@ -360,12 +365,16 @@ export class MellatBossBattle {
     const enraged = this.hp <= this.maxHp * 0.5;
     const player = this.host.getPlayerArtPos();
 
-    // Boss patrols / marches along Mellat Park Lake & Valiasr Street
-    const targetX = this.goalX + Math.cos(this.t * (enraged ? 0.55 : 0.35)) * 180;
-    const targetY = this.goalY + Math.sin(this.t * (enraged ? 0.48 : 0.30)) * 130;
+    // Boss patrols around the arena and pursues if player flies far away
+    if (player && Math.hypot(player[0] - this.goalX, player[1] - this.goalY) > 220) {
+      this.goalX += (player[0] - this.goalX) * Math.min(1, dt * 0.65);
+      this.goalY += (player[1] - this.goalY) * Math.min(1, dt * 0.65);
+    }
+    const targetX = this.goalX + Math.cos(this.t * (enraged ? 0.65 : 0.42)) * 125;
+    const targetY = this.goalY + Math.sin(this.t * (enraged ? 0.55 : 0.36)) * 85;
     const dx = targetX - this.bossX, dy = targetY - this.bossY;
     const dist = Math.hypot(dx, dy) || 1;
-    const spd = enraged ? 48 : 30;
+    const spd = enraged ? 62 : 42;
     this.bossX += (dx / dist) * Math.min(dist, spd * dt);
     this.bossY += (dy / dist) * Math.min(dist, spd * dt);
 
@@ -531,33 +540,61 @@ export class MellatBossBattle {
       ctx.lineWidth = 2.5 * dpr;
       ctx.beginPath(); ctx.ellipse(cx, cy + 4 * s, 38 * s, 19 * s, 0, 0, Math.PI * 2); ctx.stroke();
 
-      // Articulated Mecha Legs (stomping stride)
+      // Articulated Mecha Legs (stomping stride) + foot thrusters
       ctx.fillStyle = "#1e293b";
-      ctx.fillRect(cx - 17 * s, cy - 20 * s + stride * 0.6, 11 * s, 24 * s);
-      ctx.fillRect(cx + 6 * s, cy - 20 * s - stride * 0.6, 11 * s, 24 * s);
-      // Armored Torso
-      ctx.fillStyle = armor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2 * s;
-      ctx.beginPath(); ctx.roundRect(cx - 24 * s, cy - 58 * s, 48 * s, 40 * s, 8 * s); ctx.fill(); ctx.stroke();
-      // Shoulder Cannon Pods
+      ctx.fillRect(cx - 18 * s, cy - 22 * s + stride * 0.6, 12 * s, 26 * s);
+      ctx.fillRect(cx + 6 * s, cy - 22 * s - stride * 0.6, 12 * s, 26 * s);
       ctx.fillStyle = trim;
-      ctx.fillRect(cx - 33 * s, cy - 54 * s, 11 * s, 22 * s);
-      ctx.fillRect(cx + 22 * s, cy - 54 * s, 11 * s, 22 * s);
+      ctx.fillRect(cx - 20 * s, cy + 1 * s + stride * 0.6, 16 * s, 5 * s);
+      ctx.fillRect(cx + 4 * s, cy + 1 * s - stride * 0.6, 16 * s, 5 * s);
+      // Armored Torso
+      ctx.fillStyle = armor; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.2 * s;
+      ctx.beginPath(); ctx.roundRect(cx - 26 * s, cy - 62 * s, 52 * s, 42 * s, 9 * s); ctx.fill(); ctx.stroke();
+      // Shoulder Cannon Pods + glowing plasma barrels
+      ctx.fillStyle = trim;
+      ctx.beginPath(); ctx.roundRect(cx - 37 * s, cy - 58 * s, 13 * s, 26 * s, 4 * s); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(cx + 24 * s, cy - 58 * s, 13 * s, 26 * s, 4 * s); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath(); ctx.arc(cx - 30.5 * s, cy - 34 * s, 3.6 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 30.5 * s, cy - 34 * s, 3.6 * s, 0, Math.PI * 2); ctx.fill();
       // Glowing Reactor Core on chest
-      const glow = ctx.createRadialGradient(cx, cy - 38 * s, 2 * s, cx, cy - 38 * s, 16 * s);
-      glow.addColorStop(0, "#ffffff"); glow.addColorStop(0.4, core); glow.addColorStop(1, "rgba(0,0,0,0)");
+      const glow = ctx.createRadialGradient(cx, cy - 40 * s, 2 * s, cx, cy - 40 * s, 18 * s);
+      glow.addColorStop(0, "#ffffff"); glow.addColorStop(0.42, core); glow.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(cx, cy - 38 * s, 16 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy - 40 * s, 18 * s, 0, Math.PI * 2); ctx.fill();
       // Mecha Head + glowing scanning cyclops visor + twin antennae
       ctx.fillStyle = armor;
-      ctx.beginPath(); ctx.roundRect(cx - 15 * s, cy - 74 * s, 30 * s, 18 * s, 6 * s); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(cx - 16 * s, cy - 79 * s, 32 * s, 19 * s, 6 * s); ctx.fill(); ctx.stroke();
       ctx.fillStyle = enraged ? "#facc15" : "#ef4444";
-      ctx.fillRect(cx - 11 * s, cy - 68 * s, 22 * s, 6 * s);
-      ctx.strokeStyle = trim; ctx.lineWidth = 2.2 * s;
+      ctx.fillRect(cx - 12 * s, cy - 73 * s, 24 * s, 6.5 * s);
+      ctx.strokeStyle = trim; ctx.lineWidth = 2.4 * s;
       ctx.beginPath();
-      ctx.moveTo(cx - 8 * s, cy - 74 * s); ctx.lineTo(cx - 12 * s, cy - 86 * s);
-      ctx.moveTo(cx + 8 * s, cy - 74 * s); ctx.lineTo(cx + 12 * s, cy - 86 * s);
+      ctx.moveTo(cx - 8 * s, cy - 79 * s); ctx.lineTo(cx - 13 * s, cy - 92 * s);
+      ctx.moveTo(cx + 8 * s, cy - 79 * s); ctx.lineTo(cx + 13 * s, cy - 92 * s);
       ctx.stroke();
+      // Floating mini boss tag
+      ctx.font = `900 ${11 * dpr}px ui-sans-serif, system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "rgba(15,23,42,0.92)"; ctx.fillStyle = enraged ? "#fb7185" : "#fca5a5";
+      ctx.strokeText(enraged ? "⚡ MECHA-ALBORZ (ENRAGED)" : "🤖 MECHA-ALBORZ MK.IV", cx, cy - 98 * s);
+      ctx.fillText(enraged ? "⚡ MECHA-ALBORZ (ENRAGED)" : "🤖 MECHA-ALBORZ MK.IV", cx, cy - 98 * s);
       ctx.restore();
+
+      // Off-screen boss radar pointer if player flies away
+      const W = ctx.canvas.width, H = ctx.canvas.height, pad = 42 * dpr;
+      if (bx < 0 || bx > W || by < 0 || by > H) {
+        const ang = Math.atan2(by - H * 0.5, bx - W * 0.5);
+        const rx = Math.max(pad, Math.min(W - pad, bx));
+        const ry = Math.max(pad + 60 * dpr, Math.min(H - pad - 50 * dpr, by));
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.fillStyle = "rgba(220,38,38,0.92)"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr;
+        ctx.beginPath(); ctx.arc(0, 0, 18 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.rotate(ang);
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.moveTo(11 * dpr, 0); ctx.lineTo(-6 * dpr, -7 * dpr); ctx.lineTo(-6 * dpr, 7 * dpr); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
     }
 
     // 4. Orbiting Mini-Drone Minions
