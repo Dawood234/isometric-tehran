@@ -228,16 +228,17 @@ let tehranArcade: import("./arcade.ts").TehranArcade | null = null;
 let tehranBoss: import("./boss.ts").MellatBossBattle | null = null;
 let tehranModes: import("./modes.ts").TehranModes | null = null;
 let tehranCoop: import("./coop.ts").TehranCoop | null = null;
+let tehranRoblox: import("./roblox.ts").TehranRoblox | null = null;
 let tehranHub: import("./hub.ts").TehranGameHub | null = null;
 if (REGION === "tehran") {
   Promise.all([
     import("./profile.ts"), import("./atmosphere.ts"), import("./tehran-life.ts"), import("./taxi.ts"),
     import("./game.ts"), import("./postcard.ts"), import("./arcade.ts"), import("./boss.ts"),
-    import("./modes.ts"), import("./coop.ts"), import("./hub.ts"),
+    import("./modes.ts"), import("./coop.ts"), import("./roblox.ts"), import("./hub.ts"),
   ]).then(([
     { GameProfile, ArcadeMusic }, { Atmosphere }, { TehranLife }, { TehranTaxi },
     { TehranGame }, { TehranPostcard }, { TehranArcade }, { MellatBossBattle },
-    { TehranModes }, { TehranCoop }, { TehranGameHub },
+    { TehranModes }, { TehranCoop }, { TehranRoblox }, { TehranGameHub },
   ]) => {
     const profile = new GameProfile();
     const music = new ArcadeMusic();
@@ -301,7 +302,7 @@ if (REGION === "tehran") {
       burstFirework: (x, y) => tehranArcade?.burstFirework(x, y),
       launchVictoryFireworks: () => tehranArcade?.launchFireworksShow(),
       onCoopBossHit: (bossId, dmg) => tehranCoop?.sendBossHit(bossId, dmg),
-      onBeforeStart: () => tehranModes?.stop(),
+      onBeforeStart: () => { tehranModes?.stop(); tehranRoblox?.stopObby(); },
     });
     tehranModes = new TehranModes({
       profile,
@@ -311,7 +312,18 @@ if (REGION === "tehran") {
       giveSpeedBoost: (sec) => tehranTaxi?.giveSpeedBoost(sec),
       burstFirework: (x, y) => tehranArcade?.burstFirework(x, y),
       launchVictoryFireworks: () => tehranArcade?.launchFireworksShow(),
-      onBeforeStart: () => tehranBoss?.stop(),
+      onBeforeStart: () => { tehranBoss?.stop(); tehranRoblox?.stopObby(); },
+    });
+    tehranRoblox = new TehranRoblox({
+      profile,
+      getPlayerArtPos: () => tehranTaxi?.getArtPos() ?? null,
+      startRideAt: (ride, ax, ay) => tehranTaxi?.startDrive(ride, [ax, ay]),
+      teleportToArt: (ax, ay) => tehranTaxi?.teleportToArt(ax, ay),
+      giveSpeedBoost: (sec) => tehranTaxi?.giveSpeedBoost(sec),
+      setHideFreeMission: (hide) => { if (tehranTaxi) tehranTaxi.hideMission = hide; },
+      burstFirework: (x, y) => tehranArcade?.burstFirework(x, y),
+      launchVictoryFireworks: () => tehranArcade?.launchFireworksShow(),
+      onBeforeStart: () => { tehranBoss?.stop(); tehranModes?.stop(); },
     });
     tehranHub = new TehranGameHub({
       profile,
@@ -320,6 +332,8 @@ if (REGION === "tehran") {
       startBoss: (id) => tehranBoss?.start(id),
       startRace: () => tehranModes?.startRace(),
       startCrazyTaxi: () => tehranModes?.startCrazyTaxi(),
+      startObby: () => tehranRoblox?.startObby(),
+      focusTycoon: () => tehranRoblox?.focusTycoon(),
       startCoinRush: () => tehranArcade?.startCoinRush(),
       startScavenger: () => { document.getElementById("game-toggle")?.click(); },
       startFreeRide: (ride) => tehranTaxi?.startDrive(ride),
@@ -337,7 +351,7 @@ if (REGION === "tehran") {
       __profile: profile, __music: music, __atmosphere: atmosphere, __tehranLife: tehranLife,
       __tehranTaxi: tehranTaxi, __tehranGame: tehranGame, __tehranPostcard: tehranPostcard,
       __tehranArcade: tehranArcade, __tehranBoss: tehranBoss, __tehranModes: tehranModes,
-      __tehranCoop: tehranCoop, __tehranHub: tehranHub,
+      __tehranCoop: tehranCoop, __tehranRoblox: tehranRoblox, __tehranHub: tehranHub,
     });
   });
 }
@@ -511,9 +525,10 @@ function frame(t: number) {
   if (atmosphere && !mine?.underground) atmosphere.drawLights(ctx, toScreen, k, w, hgt, dpr);
   if (tehranCoop && !mine?.underground) { tehranCoop.step(dt); tehranCoop.draw(ctx, toScreen, dpr, atmosphere?.mood === "night"); }
   if (tehranArcade && !mine?.underground) { tehranArcade.step(dt); tehranArcade.draw(ctx, toScreen, k, dpr); }
+  if (tehranRoblox && !mine?.underground) { tehranRoblox.step(dt); tehranRoblox.draw(ctx, toScreen, dpr); }
   if (tehranModes && !mine?.underground) { tehranModes.step(dt); tehranModes.draw(ctx, toScreen, dpr); }
   if (tehranBoss && !mine?.underground) { tehranBoss.step(dt); tehranBoss.draw(ctx, toScreen, k, dpr); }
-  if (tehranHub) tehranHub.setCompact(Boolean(tehranBoss?.active || (tehranModes && tehranModes.mode !== "none")));
+  if (tehranHub) tehranHub.setCompact(Boolean(tehranBoss?.active || tehranRoblox?.obbyActive || (tehranModes && tehranModes.mode !== "none")));
   mine?.draw(ctx, toScreen, px, dpr, [0, 0, w, hgt]);
   if (landmarks && !mine?.underground) landmarks.draw(ctx, toScreen, px, dpr);
   if (tehranPostcard && !mine?.underground) tehranPostcard.draw(ctx, toScreen, dpr);

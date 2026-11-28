@@ -7,6 +7,28 @@ export type RideKind = "peykan" | "moto" | "drone" | "police" | "supercar" | "he
 export type TrailKind = "default" | "fire" | "cyber" | "rainbow";
 export type UpgradeKey = "speed" | "laser" | "shield" | "magnet";
 export type BossId = "mellat" | "tabiat" | "milad" | "azadi";
+export type PetId = "cat" | "owl" | "robo" | "ufo" | "dragon" | "simurgh";
+
+export interface PetSpec {
+  id: PetId;
+  name: string;
+  fa: string;
+  emoji: string;
+  rarity: "Common" | "Rare" | "Epic" | "Legendary" | "Mythic";
+  color: string;
+  coinMult: number;
+  dmgMult: number;
+  weight: number;
+}
+
+export const PETS: PetSpec[] = [
+  { id: "cat", name: "Mellat Cyber-Cat", fa: "گربه سایبری ملت", emoji: "🐱", rarity: "Common", color: "#94a3b8", coinMult: 1.15, dmgMult: 1.08, weight: 38 },
+  { id: "owl", name: "Alborz Snow Owl", fa: "جغد برفی البرز", emoji: "🦉", rarity: "Rare", color: "#38bdf8", coinMult: 1.25, dmgMult: 1.15, weight: 26 },
+  { id: "robo", name: "Mini-Mecha Buddy", fa: "مینی‌ربات", emoji: "🤖", rarity: "Epic", color: "#a855f7", coinMult: 1.35, dmgMult: 1.25, weight: 18 },
+  { id: "ufo", name: "Pocket Saucer", fa: "بشقاب‌پرنده جیبی", emoji: "🛸", rarity: "Epic", color: "#22d3ee", coinMult: 1.4, dmgMult: 1.25, weight: 10 },
+  { id: "dragon", name: "Tabiat Baby Dragon", fa: "اژدهای کوچک طبیعت", emoji: "🐉", rarity: "Legendary", color: "#f59e0b", coinMult: 1.6, dmgMult: 1.4, weight: 6 },
+  { id: "simurgh", name: "Golden Simurgh", fa: "سیمرغ طلایی", emoji: "🦅", rarity: "Mythic", color: "#f43f5e", coinMult: 2.0, dmgMult: 1.65, weight: 2 },
+];
 
 export interface RideSpec {
   id: RideKind;
@@ -60,6 +82,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "boss-milad", name: "Signal Breaker", fa: "شکننده سیگنال", emoji: "📡", reward: 180, desc: "Defeat Cyber-Signal Titan at Milad Tower" },
   { id: "boss-azadi", name: "Tehran Champion", fa: "قهرمان تهران", emoji: "👑", reward: 300, desc: "Defeat Omega-Azadi Dreadnought at Azadi Square" },
   { id: "all-bosses", name: "Alborz Legend", fa: "افسانه البرز", emoji: "🏆", reward: 400, desc: "Clear all 4 Tehran District Bosses!" },
+  { id: "obby-king", name: "Sky Obby King", fa: "سلطان پارکور", emoji: "🏃", reward: 120, desc: "Reach the Crown at the end of Mellat Sky Obby!" },
+  { id: "pet-hatcher", name: "Pet Collector", fa: "کلکسیونر حیوانات", emoji: "🥚", reward: 80, desc: "Hatch your first floating Tehran Pet Egg!" },
+  { id: "tycoon-boss", name: "Mellat Tycoon", fa: "تاجر پارک ملت", emoji: "🏭", reward: 160, desc: "Max out your Mellat Arcade Tycoon HQ (Lv.4)!" },
   { id: "race-finish", name: "Valiasr Racer", fa: "مسابقه‌دهنده ولیعصر", emoji: "🏁", reward: 60, desc: "Finish the Valiasr Street Checkpoint Race" },
   { id: "race-gold", name: "Gold Speedster", fa: "سرعت طلایی", emoji: "🥇", reward: 150, desc: "Earn a Gold Medal (< 34s) in Valiasr Race" },
   { id: "crazy-taxi", name: "Crazy Cabby", fa: "تاکسی دیوانه", emoji: "🚖", reward: 80, desc: "Score 300+ in Crazy Taxi Tehran" },
@@ -80,10 +105,14 @@ export interface ProfileState {
   trail: TrailKind;
   unlockedRides: RideKind[];
   unlockedTrails: TrailKind[];
+  unlockedPets: PetId[];
+  equippedPet: PetId | null;
   upgrades: Record<UpgradeKey, number>;
   bossCleared: BossId[];
   bossBestTimes: Partial<Record<BossId, number>>;
   bestRaceTime: number | null;
+  bestObbyTime: number | null;
+  tycoonLevel: number;
   bestCrazyTaxi: number;
   bestCoinRush: number;
   achievements: string[];
@@ -99,10 +128,14 @@ const DEFAULT_PROFILE: ProfileState = {
   trail: "default",
   unlockedRides: ["peykan", "moto", "drone"],
   unlockedTrails: ["default"],
+  unlockedPets: [],
+  equippedPet: null,
   upgrades: { speed: 0, laser: 0, shield: 0, magnet: 0 },
   bossCleared: [],
   bossBestTimes: {},
   bestRaceTime: null,
+  bestObbyTime: null,
+  tycoonLevel: 0,
   bestCrazyTaxi: 0,
   bestCoinRush: 0,
   achievements: [],
@@ -155,6 +188,7 @@ export class GameProfile {
         upgrades: { ...DEFAULT_PROFILE.upgrades, ...(parsed.upgrades ?? {}) },
         unlockedRides: Array.from(new Set([...DEFAULT_PROFILE.unlockedRides, ...(parsed.unlockedRides ?? [])])),
         unlockedTrails: Array.from(new Set([...DEFAULT_PROFILE.unlockedTrails, ...(parsed.unlockedTrails ?? [])])),
+        unlockedPets: Array.from(new Set(parsed.unlockedPets ?? [])),
         bossCleared: Array.from(new Set(parsed.bossCleared ?? [])),
         achievements: Array.from(new Set(parsed.achievements ?? [])),
       };
@@ -186,8 +220,12 @@ export class GameProfile {
     return "Tehran Rookie";
   }
 
+  get activePet(): PetSpec | null {
+    return this.state.equippedPet ? PETS.find((p) => p.id === this.state.equippedPet) ?? null : null;
+  }
+
   get speedMult(): number { return 1 + this.state.upgrades.speed * 0.14; }
-  get laserMult(): number { return 1 + this.state.upgrades.laser * 0.25; }
+  get laserMult(): number { return (1 + this.state.upgrades.laser * 0.25) * (this.activePet?.dmgMult ?? 1); }
   get maxHearts(): number { return 3 + this.state.upgrades.shield; }
   get magnetBonus(): number { return this.state.upgrades.magnet * 26; }
 
@@ -198,11 +236,57 @@ export class GameProfile {
 
   addCoins(amount: number, xpGain = Math.round(amount * 0.8), reason?: string) {
     if (amount <= 0) return;
-    this.state.coins += Math.round(amount);
+    const boosted = Math.round(amount * (this.activePet?.coinMult ?? 1));
+    this.state.coins += boosted;
     this.state.xp += Math.max(0, Math.round(xpGain));
-    if (reason) this.toast("🪙", `+${Math.round(amount)} Tehran Coins`, reason);
+    if (reason) this.toast("🪙", `+${boosted} Tehran Coins`, reason);
     this.save();
     if (this.state.coins >= 1000) this.unlockAchievement("big-bank");
+  }
+
+  hatchEgg(cost = 120): PetSpec | null {
+    if (this.state.coins < cost) return null;
+    this.state.coins -= cost;
+    const totalW = PETS.reduce((s, p) => s + p.weight, 0);
+    let r = Math.random() * totalW;
+    let rolled = PETS[0];
+    for (const p of PETS) {
+      r -= p.weight;
+      if (r <= 0) { rolled = p; break; }
+    }
+    const isNew = !this.state.unlockedPets.includes(rolled.id);
+    if (isNew) this.state.unlockedPets.push(rolled.id);
+    this.state.equippedPet = rolled.id;
+    this.toast(rolled.emoji, `${rolled.rarity} Pet Hatched: ${rolled.name}!`, `${rolled.coinMult}× Coins · ${rolled.dmgMult}× Boss Dmg`);
+    this.save();
+    this.unlockAchievement("pet-hatcher");
+    return rolled;
+  }
+
+  equipPet(id: PetId | null) {
+    if (id !== null && !this.state.unlockedPets.includes(id)) return;
+    this.state.equippedPet = id;
+    this.save();
+  }
+
+  recordObby(timeSec: number, coinReward: number) {
+    if (this.state.bestObbyTime === null || timeSec < this.state.bestObbyTime) {
+      this.state.bestObbyTime = Number(timeSec.toFixed(1));
+    }
+    this.addCoins(coinReward, Math.round(coinReward * 1.2));
+    this.unlockAchievement("obby-king");
+    this.save();
+  }
+
+  upgradeTycoon(cost: number): boolean {
+    if (this.state.tycoonLevel >= 4 || this.state.coins < cost) return false;
+    this.state.coins -= cost;
+    this.state.tycoonLevel++;
+    this.state.xp += 90;
+    this.toast("🏭", `Mellat Tycoon Lv.${this.state.tycoonLevel}!`, "Passive Tehran Coin income boosted!");
+    this.save();
+    if (this.state.tycoonLevel >= 4) this.unlockAchievement("tycoon-boss");
+    return true;
   }
 
   buyRide(id: RideKind): boolean {

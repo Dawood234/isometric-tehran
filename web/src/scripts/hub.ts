@@ -8,8 +8,8 @@
  *   5. 🏅 Trophies  — 16 Tehran Achievements, Player Level/XP, Arcade Synth Music toggle & Mobile PWA Install
  */
 import {
-  ACHIEVEMENTS, RIDES, TRAILS, UPGRADES,
-  type ArcadeMusic, type BossId, type GameProfile, type RideKind, type TrailKind, type UpgradeKey,
+  ACHIEVEMENTS, PETS, RIDES, TRAILS, UPGRADES,
+  type ArcadeMusic, type BossId, type GameProfile, type PetId, type RideKind, type TrailKind, type UpgradeKey,
 } from "./profile.ts";
 import { BOSS_STAGES } from "./boss.ts";
 import type { TehranCoop } from "./coop.ts";
@@ -21,6 +21,8 @@ export interface HubHost {
   startBoss(id: BossId): void;
   startRace(): void;
   startCrazyTaxi(): void;
+  startObby(): void;
+  focusTycoon(): void;
   startCoinRush(): void;
   startScavenger(): void;
   startFreeRide(ride: RideKind): void;
@@ -30,7 +32,7 @@ export interface HubHost {
   toggleParty(): void;
 }
 
-type TabId = "campaign" | "arcade" | "garage" | "coop" | "trophies";
+type TabId = "campaign" | "arcade" | "garage" | "pets" | "coop" | "trophies";
 
 const CSS = `
 #hub-bar {
@@ -224,6 +226,7 @@ export class TehranGameHub {
       ["campaign", `⚔️ Campaign (${p.state.bossCleared.length}/4)`],
       ["arcade", "🕹️ Arcade"],
       ["garage", "🔧 Garage"],
+      ["pets", `🐾 Pets (${p.state.unlockedPets.length}/${PETS.length})`],
       ["coop", `👥 2P Co-Op${this.host.coop.status === "connected" ? " 🟢" : ""}`],
       ["trophies", `🏅 Trophies (${p.state.achievements.length}/${ACHIEVEMENTS.length})`],
     ];
@@ -256,6 +259,7 @@ export class TehranGameHub {
     if (this.tab === "campaign") this.renderCampaign(body);
     else if (this.tab === "arcade") this.renderArcade(body);
     else if (this.tab === "garage") this.renderGarage(body);
+    else if (this.tab === "pets") this.renderPets(body);
     else if (this.tab === "coop") this.renderCoop(body);
     else this.renderTrophies(body);
   }
@@ -293,8 +297,20 @@ export class TehranGameHub {
   private renderArcade(body: HTMLDivElement) {
     const p = this.host.profile.state;
     body.innerHTML = `
-      <div class="hub-sec-title">🕹️ Replayable Tehran Mini-Games</div>
+      <div class="hub-sec-title">🕹️ Replayable Tehran Mini-Games (incl. Roblox Pack!)</div>
       <div class="hub-grid">
+        <div class="hub-card">
+          <div class="top"><span class="emo">🏃</span><span class="tag">${p.bestObbyTime ? `Best ${p.bestObbyTime}s` : "OBBY PARKOUR"}</span></div>
+          <div class="name">Mellat Sky Obby</div>
+          <div class="desc">9 floating neon stages over Mellat Park! Dodge spinning 🔴 kill-lasers, hit ⚡ boost pads & grab the 👑 Crown!</div>
+          <button type="button" class="hub-btn" style="background:linear-gradient(90deg,#ec4899,#8b5cf6)" data-mode="obby">🏃 Play Sky Obby</button>
+        </div>
+        <div class="hub-card">
+          <div class="top"><span class="emo">🏭</span><span class="tag">TYCOON Lv.${p.tycoonLevel}/4</span></div>
+          <div class="name">Mellat Arcade Tycoon</div>
+          <div class="desc">Drive over glowing green pads in Mellat Park to build Coin Droppers & Neon Tower HQ for passive 🪙!</div>
+          <button type="button" class="hub-btn green" data-mode="tycoon">🏭 Visit Tycoon Base</button>
+        </div>
         <div class="hub-card">
           <div class="top"><span class="emo">🏁</span><span class="tag">${p.bestRaceTime ? `Best ${p.bestRaceTime}s` : "TIME TRIAL"}</span></div>
           <div class="name">Valiasr Street Race</div>
@@ -329,6 +345,8 @@ export class TehranGameHub {
         <button type="button" class="hub-btn sec" data-toy="roam">🚗 Free Roam Now</button>
       </div>
     `;
+    body.querySelector('[data-mode="obby"]')?.addEventListener("click", () => { this.close(); this.host.startObby(); });
+    body.querySelector('[data-mode="tycoon"]')?.addEventListener("click", () => { this.close(); this.host.focusTycoon(); });
     body.querySelector('[data-mode="race"]')?.addEventListener("click", () => { this.close(); this.host.startRace(); });
     body.querySelector('[data-mode="crazy"]')?.addEventListener("click", () => { this.close(); this.host.startCrazyTaxi(); });
     body.querySelector('[data-mode="coins"]')?.addEventListener("click", () => { this.close(); this.host.startCoinRush(); });
@@ -411,6 +429,45 @@ export class TehranGameHub {
       b.addEventListener("click", () => { this.host.profile.buyUpgrade(b.dataset.upg as UpgradeKey); }));
     body.querySelectorAll<HTMLButtonElement>("[data-trail]").forEach((b) =>
       b.addEventListener("click", () => { this.host.profile.buyTrail(b.dataset.trail as TrailKind); }));
+  }
+
+  private renderPets(body: HTMLDivElement) {
+    const p = this.host.profile.state;
+    const canHatch = p.coins >= 120;
+    body.innerHTML = `
+      <div class="hub-sec-title">🥚 Tehran Pet Eggs — Hatch & Equip Floating Companions!</div>
+      <div class="coop-row" style="margin-bottom:14px">
+        <button type="button" class="hub-btn gold" id="hub-hatch-egg" ${!canHatch ? "disabled" : ""}>
+          🥚 Hatch Mystery Pet Egg · 🪙 120
+        </button>
+        <span style="font-size:12px;color:#94a3b8">Pets orbit your ride & boost your Coins + Boss Damage!</span>
+      </div>
+      <div class="hub-grid">
+        ${PETS.map((pet) => {
+          const owned = p.unlockedPets.includes(pet.id);
+          const equipped = p.equippedPet === pet.id;
+          return `
+            <div class="hub-card ${equipped ? "equipped" : owned ? "done" : ""}">
+              <div class="top"><span class="emo">${owned ? pet.emoji : "🥚"}</span><span class="tag" style="color:${pet.color}">${pet.rarity}</span></div>
+              <div class="name">${owned ? pet.name : "??? Mystery Pet"}</div>
+              <div style="font-size:11px;color:#38bdf8" dir="rtl">${owned ? pet.fa : "تخم‌مرغ مرموز"}</div>
+              <div class="desc">🪙 ${pet.coinMult}× Coins · 🔫 ${pet.dmgMult}× Boss Dmg</div>
+              ${owned
+                ? `<button type="button" class="hub-btn ${equipped ? "gold" : "green"}" data-equip-pet="${pet.id}">${equipped ? "✅ Equipped" : "Equip Pet"}</button>`
+                : `<button type="button" class="hub-btn sec" disabled>🔒 Hatch Egg</button>`}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+    body.querySelector("#hub-hatch-egg")?.addEventListener("click", () => {
+      this.host.profile.hatchEgg(120);
+    });
+    body.querySelectorAll<HTMLButtonElement>("[data-equip-pet]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const id = b.dataset.equipPet as PetId;
+        this.host.profile.equipPet(p.equippedPet === id ? null : id);
+      }));
   }
 
   private renderCoop(body: HTMLDivElement) {
