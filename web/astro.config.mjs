@@ -10,7 +10,7 @@ const ENV = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(ENV)) process.loadEnvFile(ENV);
 
 const BASE_PATH = (process.env.BASE_PATH ?? '').replace(/\/+$/, '');
-const LOCAL_REGIONS = (process.env.BUNDLE_REGIONS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const LOCAL_REGIONS = (process.env.BUNDLE_REGIONS ?? 'tehran').split(',').map((s) => s.trim()).filter(Boolean);
 
 /**
  * Map data is not in web/public. In dev, /regions/* is served from the export cache

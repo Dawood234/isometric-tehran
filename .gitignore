@@ -10,8 +10,13 @@ web/.astro/
 .wrangler/
 pipeline/page/dist/
 
-# pipeline data (raw downloads, renders, paintings, export cache, publish state): local only, map data lives on R2
-data/
+# pipeline data (raw downloads, renders, paintings): local only; keep final exported Tehran web tiles tracked for Cloudflare Pages auto-deploy
+data/*
+!data/web/
+data/web/*
+!data/web/regions/
+data/web/regions/*
+!data/web/regions/tehran/
 web/public/regions/
 
 # scratch scripts (screenshots etc.) and local notes for agents
