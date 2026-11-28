@@ -1,0 +1,141 @@
+{
+  "tile_size": 512,
+  "native_zoom": 8,
+  "min_zoom": 2,
+  "bounds": [
+    [
+      -21504,
+      -8192
+    ],
+    [
+      3072,
+      46080
+    ]
+  ],
+  "origin": [
+    -32768,
+    -32768
+  ],
+  "size": [
+    98304,
+    65536
+  ],
+  "enu2px": [
+    [
+      3.531790371435708,
+      1.8778862511435632,
+      0
+    ],
+    [
+      1.3278661024805976,
+      -2.497352921371544,
+      -2.8284271247461903
+    ]
+  ],
+  "camera": {
+    "region": "tehran",
+    "origin": {
+      "lat": 35.69974,
+      "lon": 51.33806,
+      "h": 0
+    },
+    "headingDeg": 332,
+    "pitchDeg": 45,
+    "mpp": 0.25,
+    "tile": 1024
+  },
+  "title": "Tehran",
+  "credits": [
+    "Map data © OpenStreetMap contributors · Buildings: Overture Maps Foundation (ODbL / CDLA-Permissive-2.0)",
+    "Terrain: Copernicus DEM © DLR, Airbus DS"
+  ],
+  "airport": {
+    "lat": 35.6845503,
+    "lon": 51.3336965,
+    "runwayHeadingDeg": 289.7,
+    "h": 1185,
+    "from": 6500,
+    "to": -2600,
+    "brake": 2.3
+  },
+  "areas": [
+    {
+      "id": "tehran-azadi",
+      "title": "Tehran · Azadi Square & Mehrabad Approach"
+    },
+    {
+      "id": "tehran-mellat",
+      "title": "Tehran · Mellat Park · Valiasr · Jordan"
+    },
+    {
+      "id": "tehran-tabiat",
+      "title": "Tehran · Tabiat Bridge & Abbas Abad"
+    },
+    {
+      "id": "tehran-milad",
+      "title": "Tehran · Milad Tower & Gisha"
+    }
+  ],
+  "layers": {
+    "photo": 257,
+    "art": 0
+  },
+  "attributions": [
+    "© OpenStreetMap contributors (ODbL)",
+    "Overture Maps Foundation (ODbL / CDLA-Permissive-2.0)",
+    "Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA"
+  ],
+  "format": "avif",
+  "files": {
+    "tiles-map": "tiles-map.7959b08ba4.json",
+    "tiles-photo": "tiles-photo.7959b08ba4.json",
+    "tiles-fg": "tiles-fg.d6fc0b2918.json",
+    "borders": "borders.31df1d6d68.json",
+    "roads": "roads.dc24d224a7.json",
+    "trains": "trains.de5e590140.json",
+    "tiles-height": "tiles-height.ce099d9835.json",
+    "search": "search.ed486d7c5d.json"
+  },
+  "previews": {
+    "tehran": {
+      "land": {
+        "file": "preview/tehran-land.abdfa7bb13.avif",
+        "lqip": "data:image/webp;base64,UklGRogAAABXRUJQVlA4IHwAAAAQBQCdASoYABMAPu1sq1EppaOiqAqpMB2JZQDM0BDeeizjXaY46ayxEtn/ifi9ICsAAP7s3pCPF1W2WIgIKFQhyCnHb0joEg8HzdbixkZZqHW9LU2qPVdfSg//ObAevsjGgFWKamp+1gbO15s00ZKAhMMP7BdLwU1EoAAA"
+      },
+      "port": {
+        "file": "preview/tehran-port.24a7757ab4.avif",
+        "lqip": "data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAABwBQCdASoYADUAPu1grE6ppSQiMBgKATAdiWUAyRBSmbE1+9M56FjeKJfT7BUR1evNAbgAAP70TlH9Exll9Kgdq/n9X570a6AkuO5FvIpr2+KxTEzLlqWbHx1jT76wTlOWSe/9y78VMC0yLYZUQDLiAIcNBBbPboY52AwAAAA="
+      }
+    },
+    "mellat-park": {
+      "land": {
+        "file": "preview/mellat-park-land.af805cfb92.avif",
+        "lqip": "data:image/webp;base64,UklGRqAAAABXRUJQVlA4IJQAAAAQBQCdASoYABMAPu1urlIppiQiqAgBMB2JYwDImA0ZX/8pAdK8QJ46sTNY/Xw/p+8AAP7s19ffC0VviHpXFw/RBLX4pE6YTWeVGZeZ33tzfGKNnxqEgCJ05lwWoVNRJNjNISlnBHYQoVLaJ9oJo5YRVBRkyYJbh8rRt4nq7M6/d3csEWQaBn7b/2rECRrUbyCcAAAA"
+      },
+      "port": {
+        "file": "preview/mellat-park-port.0665121e19.avif",
+        "lqip": "data:image/webp;base64,UklGRsoAAABXRUJQVlA4IL4AAADQBQCdASoYADUAPu1mqU4ppaOiKA6pMB2JZQDMlF3XqHd/fXU7VDvVPgM9M0Wb7Dpk7V1pP/twAP71iVwhDFo6uZpskJvZPkWkvlkjmmWjaOdM9eWwifaO0is2L1+8rpDI0fnHEJ8jQUSi2AbLDVLEDHlg5d/HQuC83ix5aoXuogX0iopGkB4PUSVxjHdQOaVr172/Mr9C4m2AIoT6OTpwcFq3xoB7RXC5sUykX6iwcdz21v7kCiNBOyICfwAA"
+      }
+    },
+    "tabiat-bridge": {
+      "land": {
+        "file": "preview/tabiat-bridge-land.0458436a66.avif",
+        "lqip": "data:image/webp;base64,UklGRn4AAABXRUJQVlA4IHIAAADwBACdASoYABMAPu1qr1CppaSiqAqpMB2JYgDHMA+/PUejj5jhga+L2ko2+gx7lbgA/F8P/EqJnKgw3UgSBK5BnSCWyoi0IlQO2yeNOzQ2c2rgM//gZsRVDckffv6Cir3uyvOVa/xFkF4gPhaEdhgAAAA="
+      },
+      "port": {
+        "file": "preview/tabiat-bridge-port.cf8df29e0b.avif",
+        "lqip": "data:image/webp;base64,UklGRsIAAABXRUJQVlA4ILYAAADwBgCdASoYADUAPu1mqk4ppaQiLBqsyTAdiUAZ5ZJcBcMgOW+2oSeYjfAzTFQbueyRGI5jJX2vypyQgRrc9gYAAP7w3e1d5plNQApI2Ng4+UQFIAka4B8ILlKuoLDylGYGpmaxJPzdYagmkAfMPPMuH2zYC+6y+/TzaFluUAmHEfDV46NmHV5zw/Bv1ZRTdk7hXm+fMUad5pqyk6myTb4I309zncKi0vtXvd9tYsidGMoDkdAAAA=="
+      }
+    },
+    "milad-tower": {
+      "land": {
+        "file": "preview/milad-tower-land.4f96826707.avif",
+        "lqip": "data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAAAwBQCdASoYABMAPu1srFEppiQiqAqpMB2JYwDMHA36t2pXJg9IQZ8rmewWDRygezNVwAD+8N96bAGyLW4c5Qw9nQdGBQR7fnMVUf2F+XysBaatPQLzjxVYwF/zQiGmd3WUApmkrCOirZ8gJlLS0aGn3QvgNzUA9WrR2lCW/f5sR/RZkAA="
+      },
+      "port": {
+        "file": "preview/milad-tower-port.df19d445c4.avif",
+        "lqip": "data:image/webp;base64,UklGRooAAABXRUJQVlA4IH4AAACwBQCdASoYADUAPu1or1AppaSiqBgMATAdiWUAygBGJuULQU22wNX6oJ9CHmtUm+H2RE4SIgAA/vMot7FG38y9daEnGkmRuPKn+OwByuCuukh4h3tB93t2SHYB1JORBGuDHtJi/KsHvTsGvEHpFzW8CQCygU7KeZ+dvfgAAAA="
+      }
+    }
+  }
+}
