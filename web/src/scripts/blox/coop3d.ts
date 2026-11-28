@@ -1,11 +1,12 @@
 /**
- * Free Peer-to-Peer 2-Player 3D Co-Op (PeerJS WebRTC) for Mellat Blox 3D World!
- * Syncs live 3D position (x, y, z), facing yaw, ToolSlot (on foot / car / blaster / jetpack),
- * avatar colors, hopping 3D pet, quick chat bubbles, and Boss Arena damage!
+ * Free Peer-to-Peer 2-Player 3D Co-Op (PeerJS WebRTC)
+ * Syncs your friend's live 3D Bicycle (with flowing cape!), Walking Avatar, or Yellow Peykan Taxi
+ * directly inside Mellat Park or ANY neighborhood on Earth you picked!
  */
 import * as THREE from "three";
-import { buildRobloxAvatar, buildRobloxCar, buildRobloxPet, makeLabelSprite, type AvatarRig } from "./models.ts";
-import { BLOX_PETS, type AvatarColors, type PetKind, type ToolSlot } from "./types.ts";
+import { buildBikeRig, CITADEL_BIKE_STYLE, type BikeRig } from "./bike.ts";
+import { buildRobloxAvatar, buildRobloxCar, makeLabelSprite, type AvatarRig } from "./models.ts";
+import type { AvatarColors, RideMode } from "./types.ts";
 
 interface PeerConn {
   open: boolean;
@@ -27,15 +28,13 @@ export interface Local3DState {
   z: number;
   yaw: number;
   speed: number;
-  tool: ToolSlot;
-  supercar: boolean;
+  lean: number;
+  mode: RideMode;
   avatar: AvatarColors;
-  pet: PetKind | null;
 }
 
 type WireMsg =
   | ({ type: "pos" } & Local3DState)
-  | { type: "boss-hit"; dmg: number }
   | { type: "chat"; name: string; text: string };
 
 let peerPromise: Promise<PeerCtor> | null = null;
@@ -62,23 +61,27 @@ function loadPeer(): Promise<PeerCtor> {
   return peerPromise;
 }
 
+function hexToNum(hex: string, fallback: number): number {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export class BloxCoop3D {
   status: "idle" | "connecting" | "hosting" | "connected" = "idle";
   roomCode = "";
-  statusText = "Play solo or invite a friend!";
+  statusText = "Ride solo or invite a friend into your neighborhood!";
   private peer: PeerInstance | null = null;
   private conn: PeerConn | null = null;
+  private remoteBike: BikeRig | null = null;
   private remoteRig: AvatarRig | null = null;
   private remoteCar: THREE.Group | null = null;
-  private remotePet: THREE.Group | null = null;
-  private remotePetKind: PetKind | null = null;
   private remoteTag: THREE.Sprite | null = null;
   private remoteGroup: THREE.Group;
   private targetPos = new THREE.Vector3(0, 0, 4);
   private targetYaw = 0;
   private targetSpeed = 0;
-  private targetTool: ToolSlot = 1;
-  private targetSuper = false;
+  private targetLean = 0;
+  private targetMode: RideMode = 1;
   private lastAvatarSig = "";
   private sendTimer = 0;
   private animT = 0;
@@ -87,7 +90,6 @@ export class BloxCoop3D {
   constructor(
     private scene: THREE.Scene,
     private getLocal: () => Local3DState,
-    private onRemoteBossHit: (dmg: number) => void,
     private onToast: (msg: string) => void,
   ) {
     this.remoteGroup = new THREE.Group();
@@ -113,14 +115,14 @@ export class BloxCoop3D {
 
   private peerId(code: string) {
     const d = code.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^TEHRAN/, "");
-    return `mellat-blox-3d-${d || "1001"}`;
+    return `tehran-ride-3d-${d || "1001"}`;
   }
 
   async createRoom() {
     this.disconnect();
     this.roomCode = `TEHRAN-${Math.floor(1000 + Math.random() * 9000)}`;
     this.status = "connecting";
-    this.statusText = `Starting ${this.roomCode}...`;
+    this.statusText = `Opening room ${this.roomCode}...`;
     this.emit();
     try {
       const Peer = await loadPeer();
@@ -128,27 +130,28 @@ export class BloxCoop3D {
       this.peer = peer;
       peer.on("open", () => {
         this.status = "hosting";
-        this.statusText = `Room ${this.roomCode} ready! Send link to your friend.`;
+        this.statusText = `Waiting for your friend · Code: ${this.roomCode}`;
         this.emit();
+        this.onToast(`👥 Room ${this.roomCode} ready — send the invite link!`);
       });
-      peer.on("connection", (c) => this.attach(c as PeerConn));
+      peer.on("connection", (c) => this.attachConn(c as PeerConn));
       peer.on("error", () => {
         this.status = "idle";
-        this.statusText = "Could not start room — try again.";
+        this.statusText = "Could not open room — try again!";
         this.emit();
       });
     } catch {
       this.status = "idle";
-      this.statusText = "WebRTC unavailable right now.";
+      this.statusText = "Co-op server unavailable right now";
       this.emit();
     }
   }
 
-  async joinRoom(code: string) {
-    const clean = code.trim().toUpperCase();
+  async joinRoom(rawCode: string) {
+    const clean = rawCode.trim().toUpperCase();
     if (!clean) return;
     this.disconnect();
-    this.roomCode = clean.startsWith("TEHRAN-") ? clean : `TEHRAN-${clean.replace(/^TEHRAN-?/i, "")}`;
+    this.roomCode = clean.startsWith("TEHRAN") ? clean : `TEHRAN-${clean}`;
     this.status = "connecting";
     this.statusText = `Joining ${this.roomCode}...`;
     this.emit();
@@ -156,127 +159,128 @@ export class BloxCoop3D {
       const Peer = await loadPeer();
       const peer = new Peer();
       this.peer = peer;
-      peer.on("open", () => { this.attach(peer.connect(this.peerId(this.roomCode))); });
+      peer.on("open", () => this.attachConn(peer.connect(this.peerId(this.roomCode))));
       peer.on("error", () => {
         this.status = "idle";
-        this.statusText = `Room ${this.roomCode} not found yet!`;
+        this.statusText = `Could not find room ${this.roomCode}`;
         this.emit();
       });
     } catch {
       this.status = "idle";
-      this.statusText = "WebRTC unavailable right now.";
+      this.statusText = "Co-op server unavailable right now";
       this.emit();
     }
   }
 
-  private attach(conn: PeerConn) {
+  private attachConn(conn: PeerConn) {
     this.conn = conn;
     conn.on("open", () => {
       this.status = "connected";
-      this.statusText = `Connected with friend in ${this.roomCode}!`;
-      this.onToast(`👥 Friend joined ${this.roomCode}!`);
+      this.statusText = `Connected with your friend in ${this.roomCode}!`;
+      this.remoteGroup.visible = true;
       this.emit();
+      this.onToast("🎉 Your friend joined your neighborhood in 3D!");
     });
-    conn.on("data", (raw) => this.handle(raw as WireMsg));
+    conn.on("data", (raw) => this.handleMsg(raw as WireMsg));
     conn.on("close", () => {
       this.remoteGroup.visible = false;
-      this.status = this.peer ? "hosting" : "idle";
-      this.statusText = "Friend left the room.";
+      this.status = "idle";
+      this.statusText = "Friend disconnected.";
       this.emit();
+      this.onToast("👋 Friend left the room");
     });
+  }
+
+  private ensureRemoteMeshes(st: Local3DState) {
+    const sig = `${st.name}|${st.avatar.skin}|${st.avatar.shirt}|${st.avatar.pants}|${st.avatar.cape}|${st.avatar.hat}`;
+    if (!this.remoteBike) {
+      this.remoteBike = buildBikeRig(CITADEL_BIKE_STYLE);
+      this.remoteGroup.add(this.remoteBike.root);
+    }
+    if (!this.remoteRig) {
+      this.remoteRig = buildRobloxAvatar(st.avatar);
+      this.remoteGroup.add(this.remoteRig.root);
+    }
+    if (!this.remoteCar) {
+      this.remoteCar = buildRobloxCar(false);
+      this.remoteGroup.add(this.remoteCar);
+    }
+    if (sig !== this.lastAvatarSig) {
+      this.lastAvatarSig = sig;
+      this.remoteRig.setColors(st.avatar);
+      this.remoteBike.setStyle({
+        ...CITADEL_BIKE_STYLE,
+        jersey: hexToNum(st.avatar.shirt, 0x38bdf8),
+        shorts: hexToNum(st.avatar.pants, 0x1e3a8a),
+        cape: hexToNum(st.avatar.cape, 0xf9411c),
+      });
+      if (this.remoteTag) this.remoteGroup.remove(this.remoteTag);
+      this.remoteTag = makeLabelSprite(`⭐ ${st.name || "Friend"}`, "rgba(15,23,42,0.88)", "#4ade80", 4.0);
+      this.remoteTag.position.y = 3.6;
+      this.remoteGroup.add(this.remoteTag);
+    }
+  }
+
+  private handleMsg(msg: WireMsg) {
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "pos") {
+      this.ensureRemoteMeshes(msg);
+      this.targetPos.set(msg.x, msg.y, msg.z);
+      this.targetYaw = msg.yaw;
+      this.targetSpeed = msg.speed;
+      this.targetLean = msg.lean;
+      this.targetMode = msg.mode;
+    } else if (msg.type === "chat") {
+      this.onToast(`💬 ${msg.name}: ${msg.text}`);
+    }
+  }
+
+  sendChat(text: string) {
+    if (this.conn?.open) this.conn.send({ type: "chat", name: this.getLocal().name, text });
+  }
+
+  step(dt: number) {
+    if (this.conn?.open) {
+      this.sendTimer += dt;
+      if (this.sendTimer >= 0.05) {
+        this.sendTimer = 0;
+        this.conn.send({ type: "pos", ...this.getLocal() });
+      }
+    }
+    if (!this.remoteGroup.visible) return;
+    this.animT += dt;
+    this.remoteGroup.position.lerp(this.targetPos, Math.min(1, dt * 12));
+    this.remoteGroup.rotation.y = this.targetYaw;
+
+    if (this.remoteBike) {
+      this.remoteBike.root.visible = this.targetMode === 1;
+      if (this.targetMode === 1) {
+        this.remoteBike.root.rotation.y = Math.PI; // align -Z bike forward with +Z group yaw
+        this.remoteBike.update(dt, this.targetSpeed, this.targetLean, this.targetLean, 0, false);
+      }
+    }
+    if (this.remoteRig) {
+      this.remoteRig.root.visible = this.targetMode === 2;
+      const swing = this.targetSpeed > 0.6 ? Math.sin(this.animT * 12) * 0.8 : 0;
+      this.remoteRig.leftLeg.rotation.x = swing;
+      this.remoteRig.rightLeg.rotation.x = -swing;
+      this.remoteRig.leftArm.rotation.x = -swing;
+      this.remoteRig.rightArm.rotation.x = swing;
+    }
+    if (this.remoteCar) {
+      this.remoteCar.visible = this.targetMode === 3;
+    }
   }
 
   disconnect() {
     try { this.conn?.close(); } catch { /* ignore */ }
     try { this.peer?.destroy(); } catch { /* ignore */ }
-    this.conn = null; this.peer = null;
-    this.remoteGroup.visible = false;
+    this.conn = null;
+    this.peer = null;
     this.roomCode = "";
+    this.remoteGroup.visible = false;
     this.status = "idle";
-    this.statusText = "Play solo or invite a friend!";
+    this.statusText = "Ride solo or invite a friend into your neighborhood!";
     this.emit();
-  }
-
-  sendBossHit(dmg: number) {
-    if (this.conn?.open) try { this.conn.send({ type: "boss-hit", dmg } as WireMsg); } catch { /* ignore */ }
-  }
-
-  sendChat(text: string) {
-    if (this.conn?.open) try { this.conn.send({ type: "chat", name: this.getLocal().name, text } as WireMsg); } catch { /* ignore */ }
-  }
-
-  private handle(msg: WireMsg) {
-    if (!msg || typeof msg !== "object") return;
-    if (msg.type === "boss-hit") { this.onRemoteBossHit(msg.dmg); return; }
-    if (msg.type === "chat") { this.onToast(`💬 ${msg.name}: ${msg.text}`); return; }
-    if (msg.type !== "pos") return;
-
-    this.remoteGroup.visible = true;
-    this.targetPos.set(msg.x, msg.y, msg.z);
-    this.targetYaw = msg.yaw;
-    this.targetSpeed = msg.speed;
-    this.targetTool = msg.tool;
-
-    const sig = JSON.stringify(msg.avatar) + ":" + msg.name;
-    if (!this.remoteRig) {
-      this.remoteRig = buildRobloxAvatar(msg.avatar);
-      this.remoteGroup.add(this.remoteRig.root);
-    } else if (sig !== this.lastAvatarSig) {
-      this.remoteRig.setColors(msg.avatar);
-    }
-    if (sig !== this.lastAvatarSig) {
-      this.lastAvatarSig = sig;
-      if (this.remoteTag) this.remoteGroup.remove(this.remoteTag);
-      this.remoteTag = makeLabelSprite(`⭐ ${msg.name}`, "rgba(20,83,45,0.9)", "#4ade80", 4.5);
-      this.remoteTag.position.y = 4.2;
-      this.remoteGroup.add(this.remoteTag);
-    }
-
-    if (!this.remoteCar || this.targetSuper !== msg.supercar) {
-      if (this.remoteCar) this.remoteGroup.remove(this.remoteCar);
-      this.targetSuper = msg.supercar;
-      this.remoteCar = buildRobloxCar(msg.supercar);
-      this.remoteGroup.add(this.remoteCar);
-    }
-    this.remoteCar.visible = msg.tool === 2;
-    this.remoteRig.root.visible = msg.tool !== 2;
-    this.remoteRig.blaster.visible = msg.tool === 3;
-    this.remoteRig.jetpack.visible = msg.tool === 4;
-
-    if (msg.pet !== this.remotePetKind) {
-      if (this.remotePet) this.remoteGroup.remove(this.remotePet);
-      this.remotePet = null;
-      this.remotePetKind = msg.pet;
-      const spec = msg.pet ? BLOX_PETS.find((p) => p.id === msg.pet) : null;
-      if (spec) {
-        this.remotePet = buildRobloxPet(spec);
-        this.remoteGroup.add(this.remotePet);
-      }
-    }
-  }
-
-  step(dt: number) {
-    this.animT += dt;
-    if (this.status === "connected") {
-      this.sendTimer -= dt;
-      if (this.sendTimer <= 0) {
-        this.sendTimer = 0.05;
-        if (this.conn?.open) try { this.conn.send({ type: "pos", ...this.getLocal() } as WireMsg); } catch { /* ignore */ }
-      }
-    }
-    if (this.remoteGroup.visible) {
-      this.remoteGroup.position.lerp(this.targetPos, Math.min(1, dt * 14));
-      this.remoteGroup.rotation.y = this.targetYaw;
-      if (this.remoteRig && this.targetTool !== 2) {
-        const swing = this.targetSpeed > 0.5 ? Math.sin(this.animT * 12) * 0.75 : 0;
-        this.remoteRig.leftLeg.rotation.x = swing;
-        this.remoteRig.rightLeg.rotation.x = -swing;
-        this.remoteRig.leftArm.rotation.x = -swing;
-        this.remoteRig.rightArm.rotation.x = this.targetTool === 3 ? -Math.PI * 0.45 : swing;
-      }
-      if (this.remotePet) {
-        this.remotePet.position.set(-1.9, 0.8 + Math.abs(Math.sin(this.animT * 6)) * 0.65, -1.5);
-      }
-    }
   }
 }
