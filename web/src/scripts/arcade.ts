@@ -10,13 +10,19 @@
  */
 import { llhToPixel } from "../../../pipeline/src/camera.ts";
 import type { RideKind } from "./taxi.ts";
+import type { GameProfile } from "./profile.ts";
 
 export interface ArcadeHost {
+  profile: GameProfile;
   getPlayerArtPos(): [number, number] | null;
   startRide(ride: RideKind): void;
   startBoss(): void;
+  openHub(tab?: "campaign" | "arcade" | "garage" | "coop" | "trophies"): void;
+  startRace(): void;
+  startCrazyTaxi(): void;
   setPartyMode(on: boolean): void;
   setNightMode(): void;
+  onCoopFirework?: (x: number, y: number) => void;
   go(x: number, y: number, widthM: number, label: string): void;
 }
 
@@ -165,26 +171,28 @@ export class TehranArcade {
         <button type="button" aria-label="Close">×</button>
       </header>
       <div class="arc-stats">
-        <span>SCORE: ${this.score}</span>
+        <span>🪙 BANK: ${this.host.profile.state.coins}</span>
         <span>🏆 BEST: ${this.best}</span>
       </div>
       <div class="arc-grid">
+        <button type="button" class="arc-btn rush" style="background:linear-gradient(90deg,#0ea5e9,#6366f1);" data-act="hub">🎮 Full Game Hub · Garage · 2P Co-Op</button>
         <button type="button" class="arc-btn rush" style="background:linear-gradient(90deg,#dc2626,#9333ea);" data-act="boss">🤖 Defend Mellat Park! (Boss Battle)</button>
-        <button type="button" class="arc-btn rush" data-act="rush">${this.rushActive ? "⏱️ Restart 60s Coin Rush!" : "🪙 Start 60s Mellat Coin Rush!"}</button>
-        <button type="button" class="arc-btn" data-ride="drone">🛸 Fly Hover-Drone</button>
-        <button type="button" class="arc-btn" data-ride="moto">🏍️ Ride Turbo Moto</button>
-        <button type="button" class="arc-btn" data-act="fireworks">🎆 Mellat Fireworks</button>
-        <button type="button" class="arc-btn" data-act="ufo">👾 Alien UFO Visit</button>
+        <button type="button" class="arc-btn" data-act="race">🏁 Valiasr Race</button>
+        <button type="button" class="arc-btn" data-act="crazy">🚕 Crazy Taxi</button>
+        <button type="button" class="arc-btn rush" data-act="rush">${this.rushActive ? "⏱️ Restart 60s Coin Rush!" : "🪙 60s Mellat Coin Rush!"}</button>
+        <button type="button" class="arc-btn" data-act="fireworks">🎆 Fireworks</button>
+        <button type="button" class="arc-btn" data-act="ufo">👾 Alien UFO</button>
         <button type="button" class="arc-btn" data-act="drop">🪂 Loot Airdrop</button>
-        <button type="button" class="arc-btn ${this.partyMode ? "on" : ""}" data-act="party">🪩 Neon Party Mode</button>
+        <button type="button" class="arc-btn ${this.partyMode ? "on" : ""}" data-act="party">🪩 Neon Party</button>
       </div>
-      <div class="arc-tip">Press K for Boss Battle · Shift+Click anywhere for Fireworks! 🎆</div>
+      <div class="arc-tip">H = Game Hub · K = Boss Battle · Shift+Click = Fireworks 🎆</div>
     `;
     this.panel.querySelector("header button")?.addEventListener("click", () => this.toggle(false));
+    this.panel.querySelector('[data-act="hub"]')?.addEventListener("click", () => { this.toggle(false); this.host.openHub("campaign"); });
     this.panel.querySelector('[data-act="boss"]')?.addEventListener("click", () => { this.toggle(false); this.host.startBoss(); });
+    this.panel.querySelector('[data-act="race"]')?.addEventListener("click", () => { this.toggle(false); this.host.startRace(); });
+    this.panel.querySelector('[data-act="crazy"]')?.addEventListener("click", () => { this.toggle(false); this.host.startCrazyTaxi(); });
     this.panel.querySelector('[data-act="rush"]')?.addEventListener("click", () => this.startCoinRush());
-    this.panel.querySelectorAll<HTMLButtonElement>("[data-ride]").forEach((b) =>
-      b.addEventListener("click", () => { this.host.startRide(b.dataset.ride as RideKind); this.toggle(false); }));
     this.panel.querySelector('[data-act="fireworks"]')?.addEventListener("click", () => this.launchFireworksShow());
     this.panel.querySelector('[data-act="ufo"]')?.addEventListener("click", () => this.spawnUfo());
     this.panel.querySelector('[data-act="drop"]')?.addEventListener("click", () => this.spawnSupplyDrop());
@@ -227,12 +235,14 @@ export class TehranArcade {
   launchFireworksShow(atArtX?: number, atArtY?: number) {
     if (atArtX !== undefined && atArtY !== undefined) {
       this.burstFirework(atArtX, atArtY);
+      this.host.onCoopFirework?.(atArtX, atArtY);
       return;
     }
     this.host.setNightMode();
     const [lx, ly] = this.mellatLake;
     this.host.go(lx, ly, 900, "");
     this.burstFirework(lx, ly - 50);
+    this.host.onCoopFirework?.(lx, ly - 50);
     this.fwBurstQueue = [0.35, 0.7, 1.1, 1.5, 1.95, 2.4, 2.9];
   }
 
@@ -257,6 +267,7 @@ export class TehranArcade {
     const [lx, ly] = this.mellatLake;
     this.host.go(lx, ly, 950, "");
     this.ufo = { x: lx - 680, y: ly - 420, tx: lx + 15, ty: ly - 25, stage: "in", timer: 0, bob: 0 };
+    this.host.profile.unlockAchievement("ufo-spotter");
     this.tone(320, 880, 0.45, "sine", 0.045);
     this.toggle(false);
   }
@@ -274,7 +285,7 @@ export class TehranArcade {
     };
     this.floats.push({ x: this.drop.x, y: this.drop.y - 40, text: `🪂 ${this.drop.label} incoming!`, color: "#38bdf8", t: this.t });
     this.tone(440, 660, 0.2, "triangle", 0.045);
-    if (!this.host.getPlayerArtPos()) this.host.startRide("taxi");
+    if (!this.host.getPlayerArtPos()) this.host.startRide("peykan");
     this.toggle(false);
   }
 
@@ -284,6 +295,7 @@ export class TehranArcade {
     if (this.partyMode) {
       this.host.setNightMode();
       this.launchFireworksShow();
+      this.host.profile.unlockAchievement("party-mode");
     }
     this.renderPanel();
   }
@@ -353,8 +365,9 @@ export class TehranArcade {
         this.drop.alt = Math.max(0, this.drop.alt - 58 * dt);
         if (this.drop.alt === 0) this.drop.landed = true;
       }
-      if (player && this.drop.landed && Math.hypot(player[0] - this.drop.x, player[1] - this.drop.y) < 46) {
-        this.addScore(500, this.drop.x, this.drop.y, `${this.drop.label} +500! 🎉`);
+      if (player && this.drop.landed && Math.hypot(player[0] - this.drop.x, player[1] - this.drop.y) < 46 + this.host.profile.magnetBonus * 0.5) {
+        this.addScore(500, this.drop.x, this.drop.y, `${this.drop.label} +80 🪙! 🎉`);
+        this.host.profile.addCoins(80, 90);
         this.burstFirework(this.drop.x, this.drop.y - 20);
         this.tone(587, 1174, 0.25, "square", 0.05);
         this.drop = null;
@@ -370,9 +383,10 @@ export class TehranArcade {
         if (this.comboTimer <= 0) this.combo = 1;
       }
       if (player) {
+        const grabR = 42 + this.host.profile.magnetBonus;
         for (const c of this.coins) {
           if (c.taken) continue;
-          if (Math.hypot(player[0] - c.x, player[1] - c.y) < 42) {
+          if (Math.hypot(player[0] - c.x, player[1] - c.y) < grabR) {
             c.taken = true;
             const pts = (c.star ? 250 : 50) * this.combo;
             this.addScore(pts, c.x, c.y, c.star ? `⭐ +${pts} (x${this.combo})` : `+${pts}`);
@@ -386,8 +400,10 @@ export class TehranArcade {
       this.banner.innerHTML = `<span>⏱️ ${Math.ceil(this.rushTime)}s</span><span class="gold">🪙 ${this.score}</span><span class="combo">x${this.combo}</span><span>Left: ${remaining}</span>`;
       if (this.rushTime <= 0 || remaining === 0) {
         this.rushActive = false;
+        const collected = this.coins.filter((c) => c.taken).length;
+        this.host.profile.recordCoinRush(collected);
         const msg = remaining === 0 ? `🏆 ALL COINS! SCORE: ${this.score}` : `⏱️ TIME! SCORE: ${this.score}`;
-        this.banner.innerHTML = `<span class="gold">${msg}</span><span>🏆 Best: ${this.best}</span>`;
+        this.banner.innerHTML = `<span class="gold">${msg}</span><span>+${collected * 8} 🪙</span>`;
         if (player) this.burstFirework(player[0], player[1] - 30);
         this.renderPanel();
         setTimeout(() => { if (!this.rushActive) this.banner.hidden = true; }, 4500);
