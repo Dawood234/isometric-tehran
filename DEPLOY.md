@@ -13,17 +13,16 @@ Why Cloudflare Pages beats GitHub Pages as your game grows:
 - **Free custom domain** + automatic HTTPS
 
 ### 5-Step Setup (Free, No Credit Card Needed)
-1. Go to [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Select **`Dawood234/isometric-tehran`** (branch: `main`).
-3. Set the build settings:
-   - **Build command:** `BUNDLE_REGIONS=tehran npm -w web run build`
+1. On **Workers & Pages**, click the blue **`Create application`** button (top right).
+2. Switch to the **`Pages`** tab at the top (next to *Workers*), then click **`Connect to Git`** (or **`Get started`** under *Import an existing Git repository*).
+3. Connect GitHub and select **`Dawood234/isometric-tehran`** (Production branch: `main`).
+4. Fill in the build settings:
+   - **Project name:** `isometric-tehran`
+   - **Framework preset:** `Astro` (or `None`)
+   - **Build command:** `npm run build`
    - **Build output directory:** `web/dist`
-   - **Environment variables:**
-     - `NODE_VERSION` = `22`
-     - `BUNDLE_REGIONS` = `tehran`
-     - `BASE_PATH` = *(leave empty so it serves at the root `/`!)*
-4. Click **Save and Deploy**.
-5. Within ~1 minute, your game is live at **`https://isometric-tehran.pages.dev/`** (or attach any custom domain!).
+   - *(No environment variables needed — Tehran tiles are bundled automatically!)*
+5. Click **`Save and Deploy`**. Within ~1 minute, your game is live at **`https://isometric-tehran.pages.dev/`**!
 
 > **Note:** Cloudflare Pages supports up to **20,000 files** per site (this project currently uses ~4,300 files, with each file well under Cloudflare's 25 MB per-file limit). If you ever expand to cover all of Tehran (> 20,000 tiles), move `data/web/regions/tehran/` into **Cloudflare R2** (10 GB free, $0 egress) and set `HOSTING.origin` in `pipeline/src/hosting.ts`.
 
