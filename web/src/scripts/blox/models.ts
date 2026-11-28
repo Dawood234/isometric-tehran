@@ -13,12 +13,23 @@ export interface BoxCollider {
 }
 
 export interface MellatCityData {
+  name?: string;
   center: [number, number];
   radius: number;
   buildings: Array<{ p: Array<[number, number]>; h: number }>;
   parks: Array<Array<[number, number]>>;
   waters: Array<Array<[number, number]>>;
   roads: Array<{ p: Array<[number, number]>; w: number; k: string }>;
+  labels?: Array<{ x: number; y: number; z: number; t: string; k: string }>;
+}
+
+export interface AiCar {
+  mesh: THREE.Group;
+  pts: Array<[number, number]>;
+  seg: number;
+  t: number;
+  dir: 1 | -1;
+  speed: number;
 }
 
 /** Iconic Roblox plastic stud surface texture (tiled neatly onto Obby blocks, grass & Tycoon floors) */
@@ -419,22 +430,31 @@ function makeWindowTexture(wallHex: string): THREE.CanvasTexture {
   return tex;
 }
 
-/** Build Real Mellat Park, Mellat Lake, Valiasr Street, 231 real buildings, trees, Alborz Mountains & Milad skyline! */
-export function buildMellatCity(scene: THREE.Scene, data: MellatCityData): { colliders: BoxCollider[]; boats: THREE.Group[] } {
+/** Build ANY Real-World Neighborhood (Mellat Park or anywhere on Earth!) into a swappable 3D Group */
+export function buildMellatCity(
+  scene: THREE.Scene,
+  data: MellatCityData,
+  keepClearZones: Array<[number, number, number]> = [],
+): { group: THREE.Group; colliders: BoxCollider[]; boats: THREE.Group[]; aiCars: AiCar[] } {
+  const group = new THREE.Group();
+  scene.add(group);
   const colliders: BoxCollider[] = [];
   const boats: THREE.Group[] = [];
+  const aiCars: AiCar[] = [];
 
-  // 1. Base vibrant city ground with crisp 2m Roblox studs
+  const isTehran = Math.abs(data.center[0] - 35.72) < 0.35 && Math.abs(data.center[1] - 51.39) < 0.4;
+
+  // 1. Base neighborhood city ground (clean urban stone/sidewalk base so parks & roads stand out sharply!)
   const baseGround = new THREE.Mesh(
     new THREE.PlaneGeometry(1400, 1400),
-    new THREE.MeshStandardMaterial({ map: makeStudTexture("#86efac", 520, 520), roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ map: makeStudTexture("#cbd5e1", 520, 520), roughness: 0.88 }),
   );
   baseGround.rotation.x = -Math.PI / 2;
   baseGround.position.y = -0.08;
   baseGround.receiveShadow = true;
-  scene.add(baseGround);
+  group.add(baseGround);
 
-  // 2. Real Mellat Park & neighboring parks from OSM polygons (ShapeGeometry UVs are in meters -> repeat 0.45 = ~2.2m crisp studs!)
+  // 2. Real Parks & Green Spaces from OSM polygons (crisp 2.2m Roblox grass studs!)
   const parkMat = new THREE.MeshStandardMaterial({ map: makeStudTexture("#4ade80", 0.45, 0.45), roughness: 0.85 });
   for (const pts of data.parks) {
     if (pts.length < 3) continue;
@@ -445,19 +465,10 @@ export function buildMellatCity(scene: THREE.Scene, data: MellatCityData): { col
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.y = 0.0;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    group.add(mesh);
   }
 
-  // Bright Mellat Spawn Plaza paving right at (0, 0)
-  const plaza = new THREE.Mesh(
-    new THREE.CylinderGeometry(24, 25, 0.22, 32),
-    new THREE.MeshStandardMaterial({ map: makeStudTexture("#f1f5f9", 18, 18), roughness: 0.6 }),
-  );
-  plaza.position.set(0, -0.01, 0);
-  plaza.receiveShadow = true;
-  scene.add(plaza);
-
-  // 3. Real Mellat Artificial Lake & Fountain Ponds (vibrant shimmering Roblox turquoise water!)
+  // 3. Real Lakes, Rivers & Fountain Ponds (shimmering Roblox turquoise water + floating pedal boats!)
   const waterMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.15, metalness: 0.25, transparent: true, opacity: 0.88 });
   for (const pts of data.waters) {
     if (pts.length < 3) continue;
@@ -466,12 +477,12 @@ export function buildMellatCity(scene: THREE.Scene, data: MellatCityData): { col
     shape.closePath();
     const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), waterMat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = 0.08;
-    scene.add(mesh);
+    mesh.position.y = 0.09;
+    group.add(mesh);
 
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
     const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-    if (Math.hypot(cx, cz) < 220) {
+    if (Math.hypot(cx, cz) < 280) {
       const boat = new THREE.Group();
       const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.6, 3.6), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.15, 2.2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
@@ -479,30 +490,55 @@ export function buildMellatCity(scene: THREE.Scene, data: MellatCityData): { col
       boat.add(hull, canopy);
       boat.position.set(cx, 0.35, cz);
       boat.userData = { cx, cz, phase: boats.length * 1.7 };
-      scene.add(boat);
+      group.add(boat);
       boats.push(boat);
     }
   }
 
-  // 4. Real Valiasr Street, Niayesh, Jordan & Mellat Park paths!
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+  // 4. Real Streets with Asphalt, Sidewalk Curbs & White Dashed Lane Markings!
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+  const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
   const pathMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 });
+  const driveableRoads: Array<Array<[number, number]>> = [];
+
   for (const r of data.roads) {
     const isPath = r.k === "path";
     const mat = isPath ? pathMat : roadMat;
+    if (!isPath && r.w >= 8 && r.p.length >= 2) driveableRoads.push(r.p);
     for (let i = 0; i < r.p.length - 1; i++) {
       const [x1, z1] = r.p[i], [x2, z2] = r.p[i + 1];
       const len = Math.hypot(x2 - x1, z2 - z1);
       if (len < 1) continue;
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.08, len + r.w * 0.4), mat);
-      seg.position.set((x1 + x2) * 0.5, isPath ? 0.03 : 0.05, (z1 + z2) * 0.5);
-      seg.rotation.y = Math.atan2(x2 - x1, z2 - z1);
+      const mx = (x1 + x2) * 0.5, mz = (z1 + z2) * 0.5;
+      const ang = Math.atan2(x2 - x1, z2 - z1);
+
+      if (!isPath && r.w >= 8) {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(r.w + 2.4, 0.05, len + r.w * 0.4), curbMat);
+        curb.position.set(mx, 0.025, mz); curb.rotation.y = ang; curb.receiveShadow = true;
+        group.add(curb);
+      }
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(r.w, 0.08, len + r.w * 0.35), mat);
+      seg.position.set(mx, isPath ? 0.04 : 0.06, mz);
+      seg.rotation.y = ang;
       seg.receiveShadow = true;
-      scene.add(seg);
+      group.add(seg);
+
+      // White dashed center markings on major streets (Valiasr, Jordan, avenues!)
+      if (!isPath && r.w >= 9 && len > 8) {
+        const dashes = Math.min(8, Math.floor(len / 9));
+        for (let d = 0; d < dashes; d++) {
+          const f = (d + 0.5) / dashes;
+          const dash = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.02, 3.6), dashMat);
+          dash.position.set(x1 + (x2 - x1) * f, 0.11, z1 + (z2 - z1) * f);
+          dash.rotation.y = ang;
+          group.add(dash);
+        }
+      }
     }
   }
 
-  // 5. Real Tehran Buildings (231 footprints extruded with bright Roblox stylized window facades!)
+  // 5. Real Neighborhood Buildings with Roblox Glass Window Facades!
   const palette = ["#fef3c7", "#e0f2fe", "#fde68a", "#e2e8f0", "#fecdd3", "#d1fae5", "#fed7aa", "#ddd6fe"];
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
   const bMats = palette.map((hex) => new THREE.MeshStandardMaterial({ map: makeWindowTexture(hex), roughness: 0.55 }));
@@ -517,73 +553,112 @@ export function buildMellatCity(scene: THREE.Scene, data: MellatCityData): { col
     });
     shape.closePath();
     const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
-    if (Math.hypot(cx - 30, cz + 4) < 28 || Math.hypot(cx + 42, cz + 32) < 28 || Math.hypot(cx + 19, cz + 2) < 16) return;
+    if (keepClearZones.some(([kx, kz, kr]) => Math.hypot(cx - kx, cz - kz) < kr)) return;
 
     const geo = new THREE.ExtrudeGeometry(shape, { depth: b.h, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geo, [roofMat, bMats[idx % bMats.length]]);
     mesh.castShadow = idx % 2 === 0;
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    group.add(mesh);
 
-    if (Math.hypot(cx, cz) < 260) {
+    if (Math.hypot(cx, cz) < 280) {
       colliders.push({ minX, maxX, minZ, maxZ, topY: b.h });
     }
   });
 
-  // 6. Blocky Roblox Plane Trees around Mellat Park & Valiasr!
-  const trunkGeo = new THREE.BoxGeometry(0.85, 3.6, 0.85);
-  const crownGeo = new THREE.BoxGeometry(3.8, 3.6, 3.8);
+  // 6. Real Floating 3D Street & Neighborhood Landmark Signs!
+  for (const lbl of data.labels ?? []) {
+    const bg = lbl.k === "p" ? "rgba(6,78,59,0.9)" : lbl.k === "r" ? "rgba(30,58,138,0.9)" : "rgba(15,23,42,0.88)";
+    const border = lbl.k === "p" ? "#4ade80" : lbl.k === "r" ? "#60a5fa" : "#facc15";
+    const spr = makeLabelSprite(lbl.t, bg, border, lbl.k === "p" ? 11.5 : lbl.k === "r" ? 10 : 8.8);
+    spr.position.set(lbl.x, lbl.k === "r" ? Math.max(lbl.y, 10.5) : lbl.y, lbl.z);
+    group.add(spr);
+  }
+
+  // 7. Live AI Street Traffic (Yellow Peykan Taxis & Red Tehran BRT Buses / local traffic!)
+  const brtMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+  const taxiMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+  const carColors = [0xf8fafc, 0x38bdf8, 0x22c55e, 0xf97316, 0x94a3b8];
+  const maxCars = Math.min(18, driveableRoads.length * 2);
+  for (let i = 0; i < maxCars; i++) {
+    const pts = driveableRoads[i % driveableRoads.length];
+    if (!pts || pts.length < 2) continue;
+    const isBrt = isTehran && i % 5 === 0;
+    const isTaxi = isTehran && !isBrt && i % 2 === 0;
+    const cg = new THREE.Group();
+    const len = isBrt ? 7.6 : 4.2, w = isBrt ? 2.4 : 2.0, h = isBrt ? 2.4 : 1.3;
+    const mat = isBrt ? brtMat : isTaxi ? taxiMat : new THREE.MeshStandardMaterial({ color: carColors[i % carColors.length], roughness: 0.4 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), mat);
+    body.position.y = h * 0.5 + 0.3; body.castShadow = true;
+    cg.add(body);
+    if (!isBrt) {
+      const top = new THREE.Mesh(new THREE.BoxGeometry(w * 0.85, 0.7, len * 0.48), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2 }));
+      top.position.y = h + 0.55;
+      cg.add(top);
+    } else {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.45, len + 0.04), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      stripe.position.y = 1.65;
+      cg.add(stripe);
+    }
+    group.add(cg);
+    aiCars.push({
+      mesh: cg, pts,
+      seg: Math.floor(Math.random() * (pts.length - 1)),
+      t: Math.random(),
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: isBrt ? 8.5 : 12 + (i % 4) * 2.2,
+    });
+  }
+
+  // 8. Blocky Roblox Plane Trees around parks & avenues
+  const trunkGeo = new THREE.BoxGeometry(0.85, 3.8, 0.85);
+  const crownGeo = new THREE.BoxGeometry(3.8, 3.8, 3.8);
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
   const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 });
   const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
-  const treeSpots: Array<[number, number]> = [];
-  for (let i = 0; i < 95; i++) {
+  for (let i = 0; i < 85; i++) {
     const ang = i * 2.39996;
-    const rad = 28 + Math.sqrt(i / 95) * 190;
+    const rad = 22 + Math.sqrt(i / 85) * 190;
     const tx = Math.cos(ang) * rad, tz = Math.sin(ang) * rad;
-    // Keep interactive zones & roads clear
-    if (Math.hypot(tx, tz + 26) < 18 || Math.hypot(tx - 30, tz + 4) < 24 || Math.hypot(tx + 42, tz + 32) < 26 || Math.hypot(tx + 19, tz + 2) < 14) continue;
+    if (keepClearZones.some(([kx, kz, kr]) => Math.hypot(tx - kx, tz - kz) < kr)) continue;
     if (colliders.some((c) => tx > c.minX - 2 && tx < c.maxX + 2 && tz > c.minZ - 2 && tz < c.maxZ + 2)) continue;
-    treeSpots.push([tx, tz]);
-  }
-  for (let i = 0; i < treeSpots.length; i++) {
-    const [tx, tz] = treeSpots[i];
-    const t = new THREE.Group();
-    const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 1.8; tr.castShadow = true;
-    const cr = new THREE.Mesh(crownGeo, i % 2 ? leafMat1 : leafMat2); cr.position.y = 4.6; cr.castShadow = true;
-    t.add(tr, cr);
-    t.position.set(tx, 0, tz);
-    scene.add(t);
+    const trGrp = new THREE.Group();
+    const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 1.9; tr.castShadow = true;
+    const cr = new THREE.Mesh(crownGeo, i % 2 ? leafMat1 : leafMat2); cr.position.y = 4.8; cr.castShadow = true;
+    trGrp.add(tr, cr);
+    trGrp.position.set(tx, 0, tz);
+    group.add(trGrp);
   }
 
-  // 7. Majestic Snow-Capped Alborz Mountains to the North (-Z) + Iconic Milad Tower on SW horizon!
-  const mtnMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true });
-  const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6, flatShading: true });
-  for (let i = -4; i <= 4; i++) {
-    const h = 115 + Math.abs(Math.sin(i * 1.4)) * 95;
-    const w = 130 + (Math.abs(i) % 3) * 35;
-    const peak = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5), mtnMat);
-    base.position.y = h * 0.5;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.435, h * 0.41, 5), snowMat);
-    cap.position.y = h * 0.805;
-    peak.add(base, cap);
-    peak.position.set(i * 145, -2, -590 - Math.abs(i) * 28);
-    scene.add(peak);
+  // 9. Horizon: Snow-Capped Alborz Mountains + Milad Tower when in Tehran!
+  if (isTehran) {
+    const mtnMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6, flatShading: true });
+    for (let i = -4; i <= 4; i++) {
+      const h = 115 + Math.abs(Math.sin(i * 1.4)) * 95;
+      const w = 130 + (Math.abs(i) % 3) * 35;
+      const peak = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.ConeGeometry(w, h, 5), mtnMat);
+      base.position.y = h * 0.5;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.435, h * 0.41, 5), snowMat);
+      cap.position.y = h * 0.805;
+      peak.add(base, cap);
+      peak.position.set(i * 145, -2, -590 - Math.abs(i) * 28);
+      group.add(peak);
+    }
+
+    const milad = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(6, 9, 155, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+    shaft.position.y = 77;
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(20, 14, 24, 12), new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.35 }));
+    head.position.y = 158;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(1, 3, 62, 6), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+    spire.position.y = 200;
+    milad.add(shaft, head, spire);
+    milad.position.set(-460, 0, 390);
+    group.add(milad);
   }
 
-  // Stylized Milad Tower rising in the SW Tehran skyline!
-  const milad = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(6, 9, 155, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
-  shaft.position.y = 77;
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(20, 14, 24, 12), new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.35 }));
-  head.position.y = 158;
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(1, 3, 62, 6), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-  spire.position.y = 200;
-  milad.add(shaft, head, spire);
-  milad.position.set(-460, 0, 390);
-  scene.add(milad);
-
-  return { colliders, boats };
+  return { group, colliders, boats, aiCars };
 }
