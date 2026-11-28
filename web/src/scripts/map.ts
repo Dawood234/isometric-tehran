@@ -224,10 +224,11 @@ let tehranLife: import("./tehran-life.ts").TehranLife | null = null;
 let tehranTaxi: import("./taxi.ts").TehranTaxi | null = null;
 let tehranGame: import("./game.ts").TehranGame | null = null;
 let tehranPostcard: import("./postcard.ts").TehranPostcard | null = null;
+let tehranArcade: import("./arcade.ts").TehranArcade | null = null;
 if (REGION === "tehran") {
   Promise.all([
-    import("./atmosphere.ts"), import("./tehran-life.ts"), import("./taxi.ts"), import("./game.ts"), import("./postcard.ts"),
-  ]).then(([{ Atmosphere }, { TehranLife }, { TehranTaxi }, { TehranGame }, { TehranPostcard }]) => {
+    import("./atmosphere.ts"), import("./tehran-life.ts"), import("./taxi.ts"), import("./game.ts"), import("./postcard.ts"), import("./arcade.ts"),
+  ]).then(([{ Atmosphere }, { TehranLife }, { TehranTaxi }, { TehranGame }, { TehranPostcard }, { TehranArcade }]) => {
     atmosphere = new Atmosphere((mood) => {
       const night = mood === "night";
       if (traffic) traffic.nightLights = night;
@@ -254,11 +255,18 @@ if (REGION === "tehran") {
       center: () => { const c = base().viewportToImageCoordinates(viewer.viewport.getCenter(true)); return [c.x + ox, c.y + oy]; },
       go: goTo,
     });
+    tehranArcade = new TehranArcade({
+      getPlayerArtPos: () => tehranTaxi?.getArtPos() ?? null,
+      startRide: (ride) => tehranTaxi?.startDrive(ride),
+      setPartyMode: (on) => { if (tehranTaxi) tehranTaxi.partyMode = on; },
+      setNightMode: () => { if (atmosphere && atmosphere.mood !== "night") atmosphere.set("night", false); },
+      go: goTo,
+    });
     if (atmosphere.mood === "night") {
       if (traffic) traffic.nightLights = true;
       tehranTaxi.nightLights = true;
     }
-    Object.assign(window as object, { __atmosphere: atmosphere, __tehranLife: tehranLife, __tehranTaxi: tehranTaxi, __tehranGame: tehranGame, __tehranPostcard: tehranPostcard });
+    Object.assign(window as object, { __atmosphere: atmosphere, __tehranLife: tehranLife, __tehranTaxi: tehranTaxi, __tehranGame: tehranGame, __tehranPostcard: tehranPostcard, __tehranArcade: tehranArcade });
   });
 }
 let lightAircraft: LightAircraft | null = null, airport: AirportTraffic | null = null, signs: Signs | null = null;
@@ -429,6 +437,7 @@ function frame(t: number) {
     else { fly.step(dt); fly.draw(ctx, toScreen); }
   }
   if (atmosphere && !mine?.underground) atmosphere.drawLights(ctx, toScreen, k, w, hgt, dpr);
+  if (tehranArcade && !mine?.underground) { tehranArcade.step(dt); tehranArcade.draw(ctx, toScreen, k, dpr); }
   mine?.draw(ctx, toScreen, px, dpr, [0, 0, w, hgt]);
   if (landmarks && !mine?.underground) landmarks.draw(ctx, toScreen, px, dpr);
   if (tehranPostcard && !mine?.underground) tehranPostcard.draw(ctx, toScreen, dpr);
@@ -440,15 +449,16 @@ function frame(t: number) {
 }
 requestAnimationFrame(frame);
 
-// Interactive map clicks in Tehran: custom pin drop, pet cats, ride-along follow-cam on live traffic, scavenger hunt
+// Interactive map clicks in Tehran: Shift+Click fireworks, custom pin drop, pet cats, ride-along follow-cam, scavenger hunt
 if (REGION === "tehran") {
   viewer.addHandler("canvas-click", (ev) => {
-    const e = ev as unknown as { quick: boolean; position: OpenSeadragon.Point };
+    const e = ev as unknown as { quick: boolean; position: OpenSeadragon.Point; originalEvent?: MouseEvent };
     if (!e.quick || !base()) return;
     const dpr = window.devicePixelRatio || 1;
     const sx = e.position.x * dpr, sy = e.position.y * dpr;
     const imgPt = base().viewportToImageCoordinates(viewer.viewport.pointFromPixel(e.position));
     const artX = imgPt.x + ox, artY = imgPt.y + oy;
+    if (e.originalEvent?.shiftKey && tehranArcade) { tehranArcade.burstFirework(artX, artY); return; }
     if (tehranPostcard?.pickingPin) { tehranPostcard.placePin(artX, artY); return; }
     // 1. Pet a Tehran park or street cat
     const parkCat = tehranLife?.hitTestCat(sx, sy, 28 * dpr);
