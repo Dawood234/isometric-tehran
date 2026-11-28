@@ -13,6 +13,7 @@ import {
 } from "./profile.ts";
 import { BOSS_STAGES } from "./boss.ts";
 import type { TehranCoop } from "./coop.ts";
+declare const __BASE_PATH__: string;
 
 export interface HubHost {
   profile: GameProfile;
@@ -164,7 +165,12 @@ export class TehranGameHub {
       this.renderBar();
     });
 
-    this.bar.append(this.launchBtn, this.musicBtn);
+    const bloxLink = document.createElement("a");
+    bloxLink.id = "hub-blox";
+    bloxLink.href = `${typeof __BASE_PATH__ !== "undefined" ? __BASE_PATH__ : ""}/`;
+    bloxLink.textContent = "🧱 3D Blox";
+    bloxLink.style.cssText = "text-decoration:none;border:1.5px solid rgba(74,222,128,0.75);border-radius:999px;padding:7px 12px;background:rgba(15,23,42,0.92);color:#4ade80;font:800 12.5px/1 ui-sans-serif,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,0.38);";
+    this.bar.append(bloxLink, this.launchBtn, this.musicBtn);
     document.body.appendChild(this.bar);
 
     this.backdrop = document.createElement("div");
