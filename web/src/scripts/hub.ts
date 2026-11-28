@@ -486,7 +486,7 @@ export class TehranGameHub {
           ${c.roomCode ? `<div style="margin-top:6px;color:#fde047">Room Code: <b>${c.roomCode}</b></div>` : ""}
         </div>
         <div class="coop-row">
-          <button type="button" class="hub-btn green" id="coop-create">🚀 Create Room for Brother</button>
+          <button type="button" class="hub-btn green" id="coop-create">🚀 Create Room for Friend</button>
           ${c.roomCode ? `<button type="button" class="hub-btn gold" id="coop-copy">📋 Copy Invite Link</button>` : ""}
           ${c.status !== "idle" ? `<button type="button" class="hub-btn red" id="coop-leave">Disconnect</button>` : ""}
         </div>
@@ -506,7 +506,7 @@ export class TehranGameHub {
     });
     body.querySelector("#coop-create")?.addEventListener("click", () => { void c.createRoom(); });
     body.querySelector("#coop-copy")?.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(c.inviteUrl); this.host.profile.toast("📋", "Invite Link Copied!", "Send it to your brother to join!"); }
+      try { await navigator.clipboard.writeText(c.inviteUrl); this.host.profile.toast("📋", "Invite Link Copied!", "Send it to your friend to join!"); }
       catch { this.host.profile.toast("🔗", `Share Code: ${c.roomCode}`); }
     });
     body.querySelector("#coop-leave")?.addEventListener("click", () => c.disconnect());

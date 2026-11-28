@@ -1,6 +1,6 @@
 /**
  * 2-Player Online Co-Op over Free Peer-to-Peer WebRTC (PeerJS, $0 server cost!).
- *   - Create a room (e.g. TEHRAN-4821) and share the ?room= link with your brother
+ *   - Create a room (e.g. TEHRAN-4821) and share the ?room= link with your friend
  *   - Fly/drive side-by-side across Tehran at 20 Hz with live vehicle sync (all 7 rides!)
  *   - Send quick emotes (👋 Salam!, 🔥 Race me!, 🤖 Boss time!, 🎆 Boom!)
  *   - Shared Fireworks & 2P Co-Op Boss Battle damage!
